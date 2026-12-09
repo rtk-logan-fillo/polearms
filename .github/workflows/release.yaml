@@ -87,7 +87,7 @@ jobs:
           mkdir -p dist
           for format in tar.gz zip; do
             git archive --format="$format" --prefix="$name/" -o "dist/$name.$format" HEAD
-            git archive --format="$format" --prefix="$name/" -o "dist/$name-schemaless.$format" HEAD -- . ':(exclude)schema'
+            git archive --format="$format" --prefix="$name/" -o "dist/$name-bundle.$format" HEAD -- mappings config schema version.json
           done
 
       - name: Create tag and release
