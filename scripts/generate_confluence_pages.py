@@ -7,7 +7,7 @@ For every class config under config/ this builds two pages, in Confluence storag
     <Class> <version> - Essential Fields  the class's essential fields, with schema info
 
 and creates or updates them in Confluence, under POLEARMS / <version> (latest) / <Class> <version>,
-where <version> (latest) is a folder and the class pages beneath it are pages.
+where <version> (latest) and <Class> <version> are folders and the two class pages sit in the latter.
 POLEARMS is an existing folder in the MDRP space (BASE_FOLDER_ID); it must already exist and is
 never created or modified. <version> is the "version" in version.json.
 
@@ -86,7 +86,7 @@ def escape_html(text: str) -> str:
 class Page:
     title: str
     body: str
-    hierarchy: list[str]  # the version folder, then the pages leading to this one
+    hierarchy: list[str]  # the folders leading to this page: version, then class
     summary: str
 
 
@@ -395,21 +395,6 @@ class ConfluenceClient:
         self.request("PUT", "/rest/api/content/"
                      f"{urllib.parse.quote(content_id)}/move/append/{urllib.parse.quote(target_id)}")
 
-    def find_or_create_page(self, space_id: str, parent_id: str, title: str) -> tuple[dict, bool]:
-        """The page titled title under parent_id, created empty if it does not exist.
-
-        Exits if a page with that title exists elsewhere in the space: titles are unique per
-        space, so it cannot be created here, and it is not ours to move or overwrite.
-        """
-        page = self.find_page(space_id, title)
-        if page is None:
-            return self.create_page(space_id, parent_id, title, ""), True
-        if str(page.get("parentId")) != parent_id:
-            raise SystemExit(
-                f"a page titled {title!r} already exists in this space but is not under the "
-                f"expected parent (page id {page['id']}); remove or rename it and retry")
-        return page, False
-
 
 def archive_previous_latest(client: ConfluenceClient, space_id: str, latest_title: str) -> None:
     """Move every "<version> (latest)" folder under POLEARMS other than latest_title to Previous Versions."""
@@ -454,14 +439,11 @@ def publish_pages(pages: list[Page], client: ConfluenceClient) -> None:
         archive_previous_latest(client, space_id, pages[0].hierarchy[0])
 
     for page in pages:
-        version_folder, *intermediate = page.hierarchy
-        folder, created = client.find_or_create_folder(space_id, BASE_FOLDER_ID, version_folder)
-        print(f"  {'Created' if created else 'Found  '} folder: {version_folder}")
-        parent_id = str(folder["id"])
-        for title in intermediate:
-            parent, created = client.find_or_create_page(space_id, parent_id, title)
-            print(f"  {'Created' if created else 'Found  '} page: {title}")
-            parent_id = str(parent["id"])
+        parent_id = BASE_FOLDER_ID
+        for title in page.hierarchy:
+            folder, created = client.find_or_create_folder(space_id, parent_id, title)
+            print(f"  {'Created' if created else 'Found  '} folder: {title}")
+            parent_id = str(folder["id"])
 
         existing = client.find_page(space_id, page.title)
         if existing is None:

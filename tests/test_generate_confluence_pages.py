@@ -414,19 +414,18 @@ class TestConfluenceClient:
         assert confluence.pages[page["id"]]["body"] == "new"
         assert confluence.pages[page["id"]]["version"] == {"number": 2}
 
-    def test_find_or_create_creates_once_then_finds(self, confluence):
+    def test_find_or_create_folder_creates_once_then_finds(self, confluence):
         client = client_for(confluence)
-        first, created1 = client.find_or_create_page(SPACE_ID, FOLDER_ID, "Root")
-        second, created2 = client.find_or_create_page(SPACE_ID, FOLDER_ID, "Root")
+        first, created1 = client.find_or_create_folder(SPACE_ID, FOLDER_ID, "Root")
+        second, created2 = client.find_or_create_folder(SPACE_ID, FOLDER_ID, "Root")
         assert (created1, created2) == (True, False)
         assert first["id"] == second["id"]
-        assert confluence.titles() == ["Root"]
+        assert confluence.titles() == ["Root"] and confluence.type_of("Root") == "folder"
 
-    def test_find_or_create_refuses_a_page_of_that_title_under_another_parent(self, confluence):
-        existing = confluence.add_page("Moved", parent_id=None)
-        with pytest.raises(SystemExit, match=rf"already exists.*not under.*page id {existing['id']}"):
-            client_for(confluence).find_or_create_page(SPACE_ID, FOLDER_ID, "Moved")
-        assert confluence.pages[existing["id"]]["parentId"] is None   # left alone
+    def test_find_or_create_folder_ignores_a_page_of_that_title(self, confluence):
+        confluence.add_page("Root", parent_id=FOLDER_ID)
+        with pytest.raises(SystemExit, match="already exists"):
+            client_for(confluence).find_or_create_folder(SPACE_ID, FOLDER_ID, "Root")
 
     def test_http_errors_exit_with_the_status_and_body(self, confluence):
         confluence.fail_with = (401, "bad credentials")
@@ -446,7 +445,7 @@ class TestPublishPages:
             "1.2.3 (latest)", "Widget 1.2.3",
             "Widget 1.2.3 - Mappings", "Widget 1.2.3 - Essential Fields"])
         assert confluence.type_of("1.2.3 (latest)") == "folder"
-        assert confluence.type_of("Widget 1.2.3") == "page"
+        assert confluence.type_of("Widget 1.2.3") == "folder"
         assert confluence.parent_title("1.2.3 (latest)") == "POLEARMS"
         assert confluence.parent_title("Widget 1.2.3") == "1.2.3 (latest)"
         assert confluence.parent_title("Widget 1.2.3 - Mappings") == "Widget 1.2.3"
